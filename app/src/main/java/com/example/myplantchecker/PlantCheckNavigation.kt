@@ -20,12 +20,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+
+private const val ADD_PLANT = "add_plant"
 
 private enum class Tab(val route: String, @param:StringRes val label: Int, val icon: ImageVector) {
     Home("home", R.string.home, Icons.Outlined.Home),
@@ -39,8 +43,9 @@ fun PlantCheckNavigation() {
     val currentEntry by navController.currentBackStackEntryAsState()
 
     Scaffold(
-        bottomBar = {
-            NavigationBar {
+        bottomBar = bottomBar@{
+            if (currentEntry?.destination?.route == ADD_PLANT) return@bottomBar
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                 Tab.entries.forEach { tab ->
                     val selected = currentEntry?.destination?.route == tab.route
                     NavigationBarItem(
@@ -69,23 +74,36 @@ fun PlantCheckNavigation() {
         ) {
             composable(Tab.Home.route) { HomeScreen() }
             composable(Tab.Plants.route) {
-                SectionScreen(R.string.my_plants, R.string.no_plants)
+                val app = LocalContext.current.applicationContext as PlantCheckApplication
+                val model = viewModel { PlantViewModel(app.plantRepository) }
+                PlantListScreen(model) {
+                    navController.navigate(ADD_PLANT) { launchSingleTop = true }
+                }
+            }
+            composable(ADD_PLANT) {
+                val app = LocalContext.current.applicationContext as PlantCheckApplication
+                val model = viewModel { PlantViewModel(app.plantRepository) }
+                AddPlantScreen(model) { navController.popBackStack() }
             }
             composable(Tab.Settings.route) {
-                SectionScreen(R.string.settings, R.string.settings_pending)
+                SettingsScreen()
             }
         }
     }
 }
 
 @Composable
-private fun SectionScreen(@StringRes title: Int, @StringRes message: Int) {
+private fun SettingsScreen() {
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
     ) {
-        Text(stringResource(title), style = MaterialTheme.typography.headlineMedium)
-        Text(stringResource(message), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            text = stringResource(R.string.settings),
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.headlineMedium
+        )
+        Text(stringResource(R.string.settings_pending), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

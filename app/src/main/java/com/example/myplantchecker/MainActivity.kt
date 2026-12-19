@@ -24,14 +24,19 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MyPlantCheckerTheme {
-                PlantCheckNavigation()
-            }
+            PlantCheckApp()
         }
     }
 }
 
 @Preview(showBackground = true)
+@Composable
+private fun PlantCheckApp() {
+    MyPlantCheckerTheme {
+        PlantCheckNavigation()
+    }
+}
+
 @Composable
 fun HomeScreen() {
     Column(
@@ -45,6 +50,7 @@ fun HomeScreen() {
         )
         Text(
             text = stringResource(R.string.app_name),
+            color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.headlineLarge
         )
     }
