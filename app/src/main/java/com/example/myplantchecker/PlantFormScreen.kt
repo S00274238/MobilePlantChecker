@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -20,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -30,12 +32,30 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.myplantchecker.data.Plant
 
 @Composable
-fun AddPlantScreen(model: PlantViewModel, onClose: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf("") }
-    var species by rememberSaveable { mutableStateOf("") }
-    var location by rememberSaveable { mutableStateOf("") }
-    var interval by rememberSaveable { mutableStateOf("7") }
-    var notes by rememberSaveable { mutableStateOf("") }
+fun PlantFormScreen(model: PlantViewModel, plantId: Long? = null, onClose: () -> Unit) {
+    if (plantId == null) {
+        PlantForm(model, Plant(name = ""), onClose)
+        return
+    }
+
+    val details by remember(model, plantId) { model.observeDetails(plantId) }
+        .collectAsStateWithLifecycle(initialValue = null)
+    val plant = details?.plant
+    when {
+        details == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+        plant == null -> Text(stringResource(R.string.plant_missing), Modifier.padding(20.dp))
+        else -> PlantForm(model, plant, onClose)
+    }
+}
+
+@Composable
+private fun PlantForm(model: PlantViewModel, plant: Plant, onClose: () -> Unit) {
+    val editing = plant.id != 0L
+    var name by rememberSaveable { mutableStateOf(plant.name) }
+    var species by rememberSaveable { mutableStateOf(plant.species) }
+    var location by rememberSaveable { mutableStateOf(plant.location) }
+    var interval by rememberSaveable { mutableStateOf(plant.wateringIntervalDays.toString()) }
+    var notes by rememberSaveable { mutableStateOf(plant.notes) }
     var submitted by rememberSaveable { mutableStateOf(false) }
     val days = interval.toIntOrNull()
     val validInterval = days != null && days in 1..365
@@ -53,7 +73,7 @@ fun AddPlantScreen(model: PlantViewModel, onClose: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = stringResource(R.string.add_plant),
+            text = stringResource(if (editing) R.string.edit_plant else R.string.add_plant),
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.primary
         )
@@ -118,8 +138,8 @@ fun AddPlantScreen(model: PlantViewModel, onClose: () -> Unit) {
                 onClick = {
                     submitted = true
                     if (name.isNotBlank() && validInterval && days != null) {
-                        model.addPlant(
-                            Plant(
+                        model.savePlant(
+                            plant.copy(
                                 name = name,
                                 species = species,
                                 location = location,
@@ -130,7 +150,11 @@ fun AddPlantScreen(model: PlantViewModel, onClose: () -> Unit) {
                     }
                 }
             ) {
-                Text(stringResource(if (busy) R.string.saving else R.string.save_plant))
+                Text(stringResource(when {
+                    busy -> R.string.saving
+                    editing -> R.string.save_changes
+                    else -> R.string.save_plant
+                }))
             }
         }
     }

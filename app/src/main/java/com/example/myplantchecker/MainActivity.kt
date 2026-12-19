@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -33,7 +34,11 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun PlantCheckApp() {
     MyPlantCheckerTheme {
-        PlantCheckNavigation()
+        val context = LocalContext.current
+        PlantCheckNavigation {
+            val app = context.applicationContext as PlantCheckApplication
+            PlantViewModel(app.plantRepository)
+        }
     }
 }
 

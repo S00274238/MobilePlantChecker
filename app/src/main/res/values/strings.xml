@@ -21,4 +21,15 @@
     <string name="save_plant">Save plant</string>
     <string name="saving">Saving…</string>
     <string name="save_failed">Couldn’t save the plant. Please try again.</string>
+    <string name="plant_details">Plant details</string>
+    <string name="back">Back</string>
+    <string name="plant_missing">This plant is no longer in your collection.</string>
+    <string name="watering_schedule">Watering schedule</string>
+    <string name="not_specified">Not specified</string>
+    <string name="edit_plant">Edit plant</string>
+    <string name="save_changes">Save changes</string>
+    <string name="delete_plant">Delete plant</string>
+    <string name="delete_confirmation">Delete %1$s from your collection? This cannot be undone.</string>
+    <string name="delete_action">Delete</string>
+    <string name="delete_failed">Unable to delete the plant. Please try again.</string>
 </resources>

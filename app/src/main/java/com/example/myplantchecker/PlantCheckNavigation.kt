@@ -20,14 +20,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 
 private const val ADD_PLANT = "add_plant"
 
@@ -38,13 +39,13 @@ private enum class Tab(val route: String, @param:StringRes val label: Int, val i
 }
 
 @Composable
-fun PlantCheckNavigation() {
+fun PlantCheckNavigation(createPlantModel: () -> PlantViewModel) {
     val navController = rememberNavController()
     val currentEntry by navController.currentBackStackEntryAsState()
 
     Scaffold(
         bottomBar = bottomBar@{
-            if (currentEntry?.destination?.route == ADD_PLANT) return@bottomBar
+            if (Tab.entries.none { it.route == currentEntry?.destination?.route }) return@bottomBar
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                 Tab.entries.forEach { tab ->
                     val selected = currentEntry?.destination?.route == tab.route
@@ -74,16 +75,38 @@ fun PlantCheckNavigation() {
         ) {
             composable(Tab.Home.route) { HomeScreen() }
             composable(Tab.Plants.route) {
-                val app = LocalContext.current.applicationContext as PlantCheckApplication
-                val model = viewModel { PlantViewModel(app.plantRepository) }
-                PlantListScreen(model) {
-                    navController.navigate(ADD_PLANT) { launchSingleTop = true }
-                }
+                PlantListScreen(
+                    model = viewModel { createPlantModel() },
+                    onAdd = { navController.navigate(ADD_PLANT) { launchSingleTop = true } },
+                    onPlantSelected = { id ->
+                        navController.navigate("plant/$id") { launchSingleTop = true }
+                    }
+                )
+            }
+            composable(
+                route = "plant/{plantId}",
+                arguments = listOf(navArgument("plantId") { type = NavType.LongType })
+            ) { entry ->
+                val id = requireNotNull(entry.arguments).getLong("plantId")
+                PlantDetailsScreen(
+                    model = viewModel { createPlantModel() },
+                    plantId = id,
+                    onEdit = { navController.navigate("plant/$id/edit") { launchSingleTop = true } },
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(
+                route = "plant/{plantId}/edit",
+                arguments = listOf(navArgument("plantId") { type = NavType.LongType })
+            ) { entry ->
+                PlantFormScreen(
+                    model = viewModel { createPlantModel() },
+                    plantId = requireNotNull(entry.arguments).getLong("plantId"),
+                    onClose = { navController.popBackStack() }
+                )
             }
             composable(ADD_PLANT) {
-                val app = LocalContext.current.applicationContext as PlantCheckApplication
-                val model = viewModel { PlantViewModel(app.plantRepository) }
-                AddPlantScreen(model) { navController.popBackStack() }
+                PlantFormScreen(viewModel { createPlantModel() }) { navController.popBackStack() }
             }
             composable(Tab.Settings.route) {
                 SettingsScreen()

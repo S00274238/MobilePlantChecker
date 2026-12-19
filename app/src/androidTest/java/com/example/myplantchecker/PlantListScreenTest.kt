@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.room.Room
@@ -34,7 +35,7 @@ class PlantListScreenTest {
             val repository = PlantRepository(database.plantDao())
             compose.setContent {
                 MyPlantCheckerTheme {
-                    PlantListScreen(viewModel { PlantViewModel(repository) }) {}
+                    PlantListScreen(viewModel { PlantViewModel(repository) }, {}, {})
                 }
             }
 
@@ -65,7 +66,7 @@ class PlantListScreenTest {
             var closed = false
             compose.setContent {
                 MyPlantCheckerTheme {
-                    AddPlantScreen(viewModel { PlantViewModel(repository) }) { closed = true }
+                    PlantFormScreen(viewModel { PlantViewModel(repository) }) { closed = true }
                 }
             }
 
@@ -92,6 +93,133 @@ class PlantListScreenTest {
             assertEquals("Kitchen", saved.location)
             assertEquals(5, saved.wateringIntervalDays)
             assertEquals("Near window", saved.notes)
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun tappingPlantOpensItsDetailsAndBackReturnsToCollection() {
+        val database = Room.inMemoryDatabaseBuilder(compose.activity, PlantDatabase::class.java).build()
+        try {
+            val repository = PlantRepository(database.plantDao())
+            val fern = Plant(name = "Fern", location = "Study", notes = "Rotate weekly")
+            val id = runBlocking {
+                repository.add(Plant(name = "Fern", location = "Kitchen"))
+                repository.add(fern)
+            }
+            compose.setContent {
+                MyPlantCheckerTheme {
+                    PlantCheckNavigation { PlantViewModel(repository) }
+                }
+            }
+
+            compose.onNodeWithText("My Plants").performClick()
+            waitForText("Study")
+            compose.onNodeWithText("Study").performClick()
+            waitForText("Rotate weekly")
+            compose.onNodeWithText("Plant details").assertIsDisplayed()
+            compose.onNodeWithText("Water every 7 days").assertIsDisplayed()
+            compose.onNodeWithText("Kitchen").assertDoesNotExist()
+            compose.onNodeWithContentDescription("Back").performClick()
+            waitForText("Kitchen")
+
+            compose.onNodeWithText("Study").performClick()
+            waitForText("Rotate weekly")
+            runBlocking { repository.delete(fern.copy(id = id)) }
+            waitForText("This plant is no longer in your collection.")
+            compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+            waitForText("Kitchen")
+            compose.onNodeWithText("Study").assertDoesNotExist()
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun editPlantCancelsOrUpdatesTheSameRecord() {
+        val database = Room.inMemoryDatabaseBuilder(compose.activity, PlantDatabase::class.java).build()
+        try {
+            val repository = PlantRepository(database.plantDao())
+            val fern = Plant(name = "Fern", species = "Boston fern", location = "Study",
+                wateringIntervalDays = 4, notes = "Mist leaves")
+            val id = runBlocking { repository.add(fern) }
+            compose.setContent {
+                MyPlantCheckerTheme { PlantCheckNavigation { PlantViewModel(repository) } }
+            }
+            compose.onNodeWithText("My Plants").performClick()
+            waitForText("Fern")
+            compose.onNodeWithText("Fern").performClick()
+            waitForText("Mist leaves")
+            val edit = compose.onNodeWithText("Edit plant")
+            edit.performScrollTo().performClick()
+            waitForText("4")
+            val fields = compose.onAllNodes(hasSetTextAction())
+            fields[0].performTextReplacement("Discard")
+            compose.onNodeWithText("Cancel").performScrollTo().performClick()
+            waitForText("Plant details")
+            compose.onNodeWithText("Fern").assertIsDisplayed()
+
+            edit.performScrollTo().performClick()
+            waitForText("4")
+            fields[0].performTextReplacement("Green fern")
+            fields[3].performTextReplacement("0")
+            val save = compose.onNodeWithText("Save changes")
+            save.performScrollTo().performClick()
+            assertEquals(fern.copy(id = id), runBlocking { repository.plants.first().single() })
+            fields[3].performTextReplacement("6")
+            save.performScrollTo().performClick()
+            waitForText("Plant details")
+            waitForText("Water every 6 days")
+            assertEquals(fern.copy(id = id, name = "Green fern", wateringIntervalDays = 6),
+                runBlocking { repository.plants.first().single() })
+            compose.onNodeWithContentDescription("Back").performClick()
+            waitForText("Green fern")
+            compose.onNodeWithText("Green fern").performClick()
+            waitForText("Mist leaves")
+            compose.onNodeWithText("Water every 6 days").assertIsDisplayed()
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun deleteRequiresConfirmationAndRemovesOnlySelectedPlant() {
+        val database = Room.inMemoryDatabaseBuilder(compose.activity, PlantDatabase::class.java).build()
+        try {
+            val repository = PlantRepository(database.plantDao())
+            val first = Plant(name = "Fern", location = "Study")
+            val firstId = runBlocking {
+                val id = repository.add(first)
+                repository.add(Plant(name = "Fern", location = "Kitchen"))
+                id
+            }
+            compose.setContent {
+                MyPlantCheckerTheme { PlantCheckNavigation { PlantViewModel(repository) } }
+            }
+            compose.onNodeWithText("My Plants").performClick()
+            waitForText("Kitchen")
+            compose.onNodeWithText("Kitchen").performClick()
+            waitForText("Plant details")
+            val delete = compose.onNodeWithText("Delete plant")
+            delete.performScrollTo().performClick()
+            waitForText("Delete Fern from your collection? This cannot be undone.")
+            compose.onNodeWithText("Cancel").performClick()
+            compose.onNodeWithText("Delete").assertDoesNotExist()
+            assertEquals(2, runBlocking { repository.plants.first().size })
+
+            delete.performScrollTo().performClick()
+            compose.onNodeWithText("Delete").performClick()
+            waitForText("Study")
+            compose.onNodeWithText("Kitchen").assertDoesNotExist()
+            assertEquals(first.copy(id = firstId), runBlocking { repository.plants.first().single() })
+
+            compose.onNodeWithText("Study").performClick()
+            waitForText("Plant details")
+            delete.performScrollTo().performClick()
+            compose.onNodeWithText("Delete").performClick()
+            waitForText("Your collection is empty.")
+            assertTrue(runBlocking { repository.plants.first().isEmpty() })
         } finally {
             database.close()
         }

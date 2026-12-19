@@ -25,7 +25,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.myplantchecker.data.Plant
 
 @Composable
-fun PlantListScreen(model: PlantViewModel, onAdd: () -> Unit) {
+fun PlantListScreen(
+    model: PlantViewModel,
+    onAdd: () -> Unit,
+    onPlantSelected: (Long) -> Unit
+) {
     val collection = model.plants.collectAsStateWithLifecycle().value
 
     LazyColumn(
@@ -53,14 +57,17 @@ fun PlantListScreen(model: PlantViewModel, onAdd: () -> Unit) {
         when {
             collection == null -> item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             collection.isEmpty() -> item { Text(stringResource(R.string.no_plants)) }
-            else -> items(collection, key = { it.id }) { plant -> PlantCard(plant) }
+            else -> items(collection, key = { it.id }) { plant ->
+                PlantCard(plant) { onPlantSelected(plant.id) }
+            }
         }
     }
 }
 
 @Composable
-private fun PlantCard(plant: Plant) {
+private fun PlantCard(plant: Plant, onClick: () -> Unit) {
     Card(
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
