@@ -35,6 +35,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.text.DateFormat
+import java.util.Date
 
 @Composable
 fun PlantDetailsScreen(model: PlantViewModel, plantId: Long, onEdit: () -> Unit, onBack: () -> Unit) {
@@ -108,6 +110,7 @@ fun PlantDetailsScreen(model: PlantViewModel, plantId: Long, onEdit: () -> Unit,
                         DetailField(R.string.care_notes, plant.notes)
                     }
                 }
+                WateringHistory(model, plantId, plant.wateringIntervalDays)
                 Button(onClick = onEdit, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.edit_plant))
                 }
@@ -116,6 +119,42 @@ fun PlantDetailsScreen(model: PlantViewModel, plantId: Long, onEdit: () -> Unit,
                 }
                 if (deleteState == DeleteState.Failed) {
                     Text(stringResource(R.string.delete_failed), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WateringHistory(model: PlantViewModel, plantId: Long, intervalDays: Int) {
+    val history by remember(model, plantId) { model.observeWaterings(plantId) }
+        .collectAsStateWithLifecycle(initialValue = null)
+    val state by model.wateringState.collectAsStateWithLifecycle()
+    val dateFormat = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
+    var expanded by rememberSaveable(plantId) { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        history?.firstOrNull()?.let { latest ->
+            WateringDate(nextWateringDay(latest.wateredAt, intervalDays), rememberToday().value)
+        }
+        Text(stringResource(R.string.watering_history), style = MaterialTheme.typography.titleMedium)
+        Button(
+            onClick = { model.logWatering(plantId) },
+            enabled = state != SaveState.Saving,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.log_watering))
+        }
+        if (state == SaveState.Failed) {
+            Text(stringResource(R.string.watering_failed), color = MaterialTheme.colorScheme.error)
+        }
+        history?.let { entries ->
+            if (entries.isEmpty()) Text(stringResource(R.string.no_waterings))
+            val visible = if (expanded) entries else entries.take(3)
+            visible.forEach { Text(dateFormat.format(Date(it.wateredAt))) }
+            if (entries.size > 3) {
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text(stringResource(if (expanded) R.string.show_less else R.string.show_all))
                 }
             }
         }

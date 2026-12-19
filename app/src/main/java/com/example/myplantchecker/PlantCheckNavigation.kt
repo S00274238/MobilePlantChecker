@@ -1,9 +1,6 @@
 package com.example.myplantchecker
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
@@ -17,11 +14,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -42,6 +38,11 @@ private enum class Tab(val route: String, @param:StringRes val label: Int, val i
 fun PlantCheckNavigation(createPlantModel: () -> PlantViewModel) {
     val navController = rememberNavController()
     val currentEntry by navController.currentBackStackEntryAsState()
+
+    val openPlant: (Long) -> Unit = { id ->
+        navController.navigate("plant/$id") { launchSingleTop = true }
+    }
+    val addPlant: () -> Unit = { navController.navigate(ADD_PLANT) { launchSingleTop = true } }
 
     Scaffold(
         bottomBar = bottomBar@{
@@ -73,14 +74,16 @@ fun PlantCheckNavigation(createPlantModel: () -> PlantViewModel) {
             startDestination = Tab.Home.route,
             modifier = Modifier.padding(padding)
         ) {
-            composable(Tab.Home.route) { HomeScreen() }
+            composable(Tab.Home.route) {
+                val model = viewModel { createPlantModel() }
+                val plants by model.dashboard.collectAsStateWithLifecycle(initialValue = null)
+                HomeScreen(plants, addPlant, openPlant)
+            }
             composable(Tab.Plants.route) {
                 PlantListScreen(
                     model = viewModel { createPlantModel() },
-                    onAdd = { navController.navigate(ADD_PLANT) { launchSingleTop = true } },
-                    onPlantSelected = { id ->
-                        navController.navigate("plant/$id") { launchSingleTop = true }
-                    }
+                    onAdd = addPlant,
+                    onPlantSelected = openPlant
                 )
             }
             composable(
@@ -112,21 +115,5 @@ fun PlantCheckNavigation(createPlantModel: () -> PlantViewModel) {
                 SettingsScreen()
             }
         }
-    }
-}
-
-@Composable
-private fun SettingsScreen() {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
-    ) {
-        Text(
-            text = stringResource(R.string.settings),
-            color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.headlineMedium
-        )
-        Text(stringResource(R.string.settings_pending), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

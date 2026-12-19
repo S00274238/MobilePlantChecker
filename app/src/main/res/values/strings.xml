@@ -4,7 +4,14 @@
     <string name="my_plants">My Plants</string>
     <string name="settings">Settings</string>
     <string name="no_plants">Your collection is empty.</string>
-    <string name="settings_pending">No preferences available yet.</string>
+    <string name="daily_reminders">Daily watering reminders</string>
+    <string name="reminder_description">Check once a day and notify me if any plants are due or overdue.</string>
+    <string name="notifications_blocked">Allow notifications in Android settings to receive reminders.</string>
+    <string name="notification_settings">Open notification settings</string>
+    <plurals name="watering_due">
+        <item quantity="one">1 plant needs watering.</item>
+        <item quantity="other">%1$d plants need watering.</item>
+    </plurals>
     <plurals name="watering_interval">
         <item quantity="one">Water daily</item>
         <item quantity="other">Water every %1$d days</item>
@@ -32,4 +39,19 @@
     <string name="delete_confirmation">Delete %1$s from your collection? This cannot be undone.</string>
     <string name="delete_action">Delete</string>
     <string name="delete_failed">Unable to delete the plant. Please try again.</string>
+    <string name="watering_history">Watering history</string>
+    <string name="log_watering">Log watering</string>
+    <string name="no_waterings">No watering recorded yet.</string>
+    <string name="watering_failed">Unable to record watering. Please try again.</string>
+    <string name="show_less">Show less</string>
+    <string name="show_all">Show all</string>
+    <string name="next_watering">Next watering: %1$s</string>
+    <string name="watering_today">Water today (%1$s)</string>
+    <string name="watering_overdue">Watering overdue since %1$s</string>
+    <string name="total_plants">Total plants</string>
+    <string name="due_today">Due today</string>
+    <string name="overdue">Overdue</string>
+    <string name="watering_list">Watering reminders</string>
+    <string name="nothing_due">No scheduled watering due today.</string>
+    <string name="first_watering">First watering</string>
 </resources>

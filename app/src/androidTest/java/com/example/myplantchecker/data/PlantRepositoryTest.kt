@@ -13,6 +13,48 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class PlantRepositoryTest {
     @Test
+    fun upgradeKeepsPlantsAndWateringsBelongToTheirPlant() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = "watering-migration-test.db"
+        context.deleteDatabase(file)
+        context.openOrCreateDatabase(file, 0, null).use { db ->
+            db.execSQL("""
+                CREATE TABLE plants (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL,
+                    species TEXT NOT NULL, location TEXT NOT NULL,
+                    wateringIntervalDays INTEGER NOT NULL, notes TEXT NOT NULL
+                )
+            """.trimIndent())
+            db.execSQL("INSERT INTO plants VALUES (1, ?, ?, ?, 7, ?)",
+                arrayOf("Fern", "Boston fern", "Study", "Mist leaves"))
+            db.version = 1
+        }
+        var db = PlantDatabase.open(context, file)
+        try {
+            val fern = Plant(1, "Fern", "Boston fern", "Study", 7, "Mist leaves")
+            val repository = PlantRepository(db.plantDao())
+            assertEquals(fern, repository.observePlant(1).first())
+            assertTrue(repository.observeWaterings(1).first().isEmpty())
+            val otherId = repository.add(Plant(name = "Aloe"))
+            repository.logWatering(1, 200L)
+            repository.logWatering(otherId, 300L)
+            repository.logWatering(1, 100L)
+            db.close()
+
+            db = PlantDatabase.open(context, file)
+            val reopened = PlantRepository(db.plantDao())
+            val history = reopened.observeWaterings(1)
+            assertEquals(listOf(200L, 100L), history.first().map { it.wateredAt })
+            assertTrue(reopened.delete(fern))
+            assertTrue(history.first().isEmpty())
+            assertEquals(300L, reopened.observeWaterings(otherId).first().single().wateredAt)
+        } finally {
+            db.close()
+            context.deleteDatabase(file)
+        }
+    }
+
+    @Test
     fun plantSurvivesReopeningAndCanBeEditedAndDeleted() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val testFile = "plant-repository-test.db"

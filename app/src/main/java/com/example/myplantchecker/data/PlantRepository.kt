@@ -2,8 +2,15 @@ package com.example.myplantchecker.data
 
 class PlantRepository(private val dao: PlantDao) {
     val plants = dao.observePlants()
+    val dashboard = dao.observeDashboard()
 
     fun observePlant(id: Long) = dao.observePlant(id)
+
+    fun observeWaterings(plantId: Long) = dao.observeWaterings(plantId)
+
+    suspend fun logWatering(plantId: Long, wateredAt: Long = System.currentTimeMillis()) {
+        dao.insertWatering(Watering(plantId = plantId, wateredAt = wateredAt))
+    }
 
     suspend fun add(plant: Plant): Long {
         require(plant.id == 0L) { "A new plant must have an automatically generated ID" }

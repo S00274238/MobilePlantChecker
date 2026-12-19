@@ -28,7 +28,27 @@ class PlantViewModel(private val repository: PlantRepository) : ViewModel() {
         initialValue = null
     )
 
+    val dashboard = repository.dashboard
+
     fun observeDetails(id: Long) = repository.observePlant(id).map { PlantDetails(it) }
+
+    fun observeWaterings(plantId: Long) = repository.observeWaterings(plantId)
+
+    private val _wateringState = MutableStateFlow(SaveState.Idle)
+    val wateringState = _wateringState.asStateFlow()
+
+    fun logWatering(plantId: Long) {
+        if (_wateringState.value == SaveState.Saving) return
+        _wateringState.value = SaveState.Saving
+        viewModelScope.launch {
+            _wateringState.value = try {
+                repository.logWatering(plantId)
+                SaveState.Idle
+            } catch (error: SQLiteException) {
+                SaveState.Failed
+            }
+        }
+    }
 
     private val _deleteState = MutableStateFlow(DeleteState.Idle)
     val deleteState = _deleteState.asStateFlow()

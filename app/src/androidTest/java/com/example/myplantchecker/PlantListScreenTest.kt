@@ -17,6 +17,9 @@ import com.example.myplantchecker.data.Plant
 import com.example.myplantchecker.data.PlantDatabase
 import com.example.myplantchecker.data.PlantRepository
 import com.example.myplantchecker.ui.theme.MyPlantCheckerTheme
+import java.text.DateFormat
+import java.util.Calendar
+import java.util.Date
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -220,6 +223,109 @@ class PlantListScreenTest {
             compose.onNodeWithText("Delete").performClick()
             waitForText("Your collection is empty.")
             assertTrue(runBlocking { repository.plants.first().isEmpty() })
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun loggingWateringDisplaysTimestamp() {
+        val database = Room.inMemoryDatabaseBuilder(compose.activity, PlantDatabase::class.java).build()
+        try {
+            val repository = PlantRepository(database.plantDao())
+            val id = runBlocking { repository.add(Plant(name = "Fern")) }
+            compose.setContent {
+                MyPlantCheckerTheme { PlantCheckNavigation { PlantViewModel(repository) } }
+            }
+            compose.onNodeWithText("My Plants").performClick()
+            waitForText("Fern")
+            compose.onNodeWithText("Fern").performClick()
+            waitForText("Plant details")
+            val empty = compose.onNodeWithText("No watering recorded yet.")
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithText("No watering recorded yet.").fetchSemanticsNodes().isNotEmpty()
+            }
+            empty.performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Log watering").performScrollTo().performClick()
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithText("No watering recorded yet.").fetchSemanticsNodes().isEmpty()
+            }
+            val entry = runBlocking { repository.observeWaterings(id).first().single() }
+            val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+            compose.onNodeWithText(format.format(Date(entry.wateredAt))).performScrollTo().assertIsDisplayed()
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun wateringDateUsesLatestEntryAndCurrentInterval() {
+        val database = Room.inMemoryDatabaseBuilder(compose.activity, PlantDatabase::class.java).build()
+        try {
+            val repository = PlantRepository(database.plantDao())
+            val fern = Plant(name = "Fern", wateringIntervalDays = 1)
+            val today = Calendar.getInstance()
+            val format = DateFormat.getDateInstance(DateFormat.MEDIUM)
+            fun daysFromToday(days: Int) = (today.clone() as Calendar).apply {
+                add(Calendar.DAY_OF_YEAR, days)
+            }.time
+
+            val id = runBlocking {
+                val id = repository.add(fern)
+                repository.logWatering(id, daysFromToday(-2).time)
+                repository.logWatering(id, daysFromToday(-5).time)
+                id
+            }
+            compose.setContent {
+                MyPlantCheckerTheme { PlantCheckNavigation { PlantViewModel(repository) } }
+            }
+            compose.onNodeWithText("My Plants").performClick()
+            waitForText("Fern")
+            compose.onNodeWithText("Fern").performClick()
+            waitForText("Watering overdue since " + format.format(daysFromToday(-1)))
+            runBlocking { repository.update(fern.copy(id = id, wateringIntervalDays = 2)) }
+            waitForText("Water today (" + format.format(today.time) + ")")
+            compose.onNodeWithText("Log watering").performScrollTo().performClick()
+            waitForText("Next watering: " + format.format(daysFromToday(2)))
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun dashboardUpdatesAfterWatering() {
+        val database = Room.inMemoryDatabaseBuilder(compose.activity, PlantDatabase::class.java).build()
+        try {
+            val repository = PlantRepository(database.plantDao())
+            compose.setContent {
+                MyPlantCheckerTheme { PlantCheckNavigation { PlantViewModel(repository) } }
+            }
+            waitForText("Your collection is empty.")
+            fun daysAgo(days: Int) = Calendar.getInstance().apply {
+                add(Calendar.DAY_OF_YEAR, -days)
+            }.timeInMillis
+            runBlocking {
+                val fern = repository.add(Plant(name = "Fern", wateringIntervalDays = 1))
+                repository.logWatering(fern, daysAgo(4))
+                repository.logWatering(fern, daysAgo(1))
+                repository.logWatering(repository.add(Plant(name = "Aloe")), daysAgo(10))
+                repository.logWatering(repository.add(Plant(name = "Rose")), daysAgo(8))
+                repository.add(Plant(name = "Ivy"))
+            }
+            waitForText("4")
+            waitForText("1")
+            waitForText("2")
+            compose.onNodeWithText("Fern").performScrollTo().performClick()
+            waitForText("Plant details")
+            compose.onNodeWithText("Log watering").performScrollTo().performClick()
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithText("Next watering:", substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithContentDescription("Back").performClick()
+            waitForText("0")
+            compose.onNodeWithText("Fern").assertDoesNotExist()
+            compose.onNodeWithText("Ivy").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("First watering").assertIsDisplayed()
         } finally {
             database.close()
         }
