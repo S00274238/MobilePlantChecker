@@ -331,6 +331,36 @@ class PlantListScreenTest {
         }
     }
 
+    @Test
+    fun lightCheckOpensAndReturnsToPlant() {
+        val database = Room.inMemoryDatabaseBuilder(compose.activity, PlantDatabase::class.java).build()
+        try {
+            val repository = PlantRepository(database.plantDao())
+            runBlocking { repository.add(Plant(name = "Fern")) }
+            compose.setContent {
+                MyPlantCheckerTheme { PlantCheckNavigation { PlantViewModel(repository) } }
+            }
+            waitForText("Fern")
+            compose.onNodeWithText("Fern").performClick()
+            waitForText("Plant details")
+            compose.onNodeWithText("Check light").performScrollTo().performClick()
+            waitForText("Light check")
+            val manager = compose.activity.getSystemService(android.hardware.SensorManager::class.java)
+            if (manager?.getDefaultSensor(android.hardware.Sensor.TYPE_LIGHT) == null) {
+                waitForText("The light sensor is unavailable on this device.")
+            } else {
+                compose.waitUntil(10_000) {
+                    compose.onAllNodesWithText(" lux", substring = true).fetchSemanticsNodes().isNotEmpty()
+                }
+            }
+            compose.onNodeWithContentDescription("Back").performClick()
+            waitForText("Plant details")
+            compose.onNodeWithText("Fern").assertExists()
+        } finally {
+            database.close()
+        }
+    }
+
     private fun waitForText(text: String) {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()

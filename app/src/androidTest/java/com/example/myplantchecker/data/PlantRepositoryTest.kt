@@ -62,12 +62,14 @@ class PlantRepositoryTest {
         var database = PlantDatabase.open(context, testFile)
         try {
             val plant = Plant(name = "Monstera", location = "Living room")
-            val id = PlantRepository(database.plantDao()).add(plant)
+            val initial = PlantRepository(database.plantDao())
+            val id = initial.add(plant)
+            val saved = plant.copy(id = id, lightCheck = LightComparison(375, 950, 123456L))
+            assertTrue(initial.update(saved))
             database.close()
 
             database = PlantDatabase.open(context, testFile)
             val repository = PlantRepository(database.plantDao())
-            val saved = plant.copy(id = id)
             assertEquals(saved, repository.observePlant(id).first())
 
             val edited = saved.copy(wateringIntervalDays = 10)

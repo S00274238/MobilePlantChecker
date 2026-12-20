@@ -6,6 +6,6 @@ import com.example.myplantchecker.data.PlantRepository
 
 class PlantCheckApplication : Application() {
     val plantRepository by lazy {
-        PlantRepository(PlantDatabase.open(this).plantDao())
+        PlantRepository(PlantDatabase.open(this).plantDao(), filesDir)
     }
 }

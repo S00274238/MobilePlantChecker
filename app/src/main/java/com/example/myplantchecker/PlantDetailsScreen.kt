@@ -39,7 +39,14 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-fun PlantDetailsScreen(model: PlantViewModel, plantId: Long, onEdit: () -> Unit, onBack: () -> Unit) {
+fun PlantDetailsScreen(
+    model: PlantViewModel,
+    plantId: Long,
+    onEdit: () -> Unit,
+    onCamera: () -> Unit,
+    onCheckLight: () -> Unit,
+    onBack: () -> Unit
+) {
     val details = remember(model, plantId) { model.observeDetails(plantId) }
         .collectAsStateWithLifecycle(initialValue = null).value
     val plant = details?.plant
@@ -111,6 +118,23 @@ fun PlantDetailsScreen(model: PlantViewModel, plantId: Long, onEdit: () -> Unit,
                     }
                 }
                 WateringHistory(model, plantId, plant.wateringIntervalDays)
+                plant.lightCheck?.let { check ->
+                    val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(stringResource(R.string.last_light_check, date.format(Date(check.measuredAt))))
+                            Text(stringResource(R.string.light_spots, check.spotALux, check.spotBLux))
+                            LightResult(check.spotALux, check.spotBLux)
+                        }
+                    }
+                }
+                Button(onClick = onCheckLight, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.check_light))
+                }
+                GrowthGallery(plantId)
+                Button(onClick = onCamera, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.open_camera))
+                }
                 Button(onClick = onEdit, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.edit_plant))
                 }

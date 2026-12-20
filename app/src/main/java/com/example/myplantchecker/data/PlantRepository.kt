@@ -1,6 +1,12 @@
 package com.example.myplantchecker.data
 
-class PlantRepository(private val dao: PlantDao) {
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+fun File.photoDirectory(plantId: Long) = File(this, "plant-photos/$plantId")
+
+class PlantRepository(private val dao: PlantDao, private val filesDir: File? = null) {
     val plants = dao.observePlants()
     val dashboard = dao.observeDashboard()
 
@@ -19,7 +25,13 @@ class PlantRepository(private val dao: PlantDao) {
 
     suspend fun update(plant: Plant): Boolean = dao.update(plant.validated()) == 1
 
-    suspend fun delete(plant: Plant): Boolean = dao.delete(plant) == 1
+    suspend fun delete(plant: Plant): Boolean {
+        if (dao.delete(plant) != 1) return false
+        withContext(Dispatchers.IO) {
+            filesDir?.photoDirectory(plant.id)?.deleteRecursively()
+        }
+        return true
+    }
 
     private fun Plant.validated(): Plant {
         require(name.isNotBlank()) { "Enter a plant name" }

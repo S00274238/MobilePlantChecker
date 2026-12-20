@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [Plant::class, Watering::class], version = 2, exportSchema = false)
+@Database(entities = [Plant::class, Watering::class], version = 3, exportSchema = false)
 abstract class PlantDatabase : RoomDatabase() {
     abstract fun plantDao(): PlantDao
 
@@ -26,9 +26,17 @@ abstract class PlantDatabase : RoomDatabase() {
             }
         }
 
+        private val migration2To3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE plants ADD COLUMN spotALux INTEGER")
+                db.execSQL("ALTER TABLE plants ADD COLUMN spotBLux INTEGER")
+                db.execSQL("ALTER TABLE plants ADD COLUMN measuredAt INTEGER")
+            }
+        }
+
         fun open(context: Context, name: String = "plantcheck.db"): PlantDatabase {
             return Room.databaseBuilder(context.applicationContext, PlantDatabase::class.java, name)
-                .addMigrations(migration1To2)
+                .addMigrations(migration1To2, migration2To3)
                 .build()
         }
     }

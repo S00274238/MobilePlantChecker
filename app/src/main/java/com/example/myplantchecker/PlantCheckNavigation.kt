@@ -94,6 +94,8 @@ fun PlantCheckNavigation(createPlantModel: () -> PlantViewModel) {
                 PlantDetailsScreen(
                     model = viewModel { createPlantModel() },
                     plantId = id,
+                    onCheckLight = { navController.navigate("plant/$id/light") { launchSingleTop = true } },
+                    onCamera = { navController.navigate("plant/$id/camera") { launchSingleTop = true } },
                     onEdit = { navController.navigate("plant/$id/edit") { launchSingleTop = true } },
                     onBack = { navController.popBackStack() }
                 )
@@ -107,6 +109,20 @@ fun PlantCheckNavigation(createPlantModel: () -> PlantViewModel) {
                     plantId = requireNotNull(entry.arguments).getLong("plantId"),
                     onClose = { navController.popBackStack() }
                 )
+            }
+            composable(
+                route = "plant/{plantId}/camera",
+                arguments = listOf(navArgument("plantId") { type = NavType.LongType })
+            ) { entry ->
+                val id = requireNotNull(entry.arguments).getLong("plantId")
+                CameraScreen(id) { navController.popBackStack() }
+            }
+            composable(
+                route = "plant/{plantId}/light",
+                arguments = listOf(navArgument("plantId") { type = NavType.LongType })
+            ) { entry ->
+                val id = requireNotNull(entry.arguments).getLong("plantId")
+                LightCheckScreen(viewModel { createPlantModel() }, id) { navController.popBackStack() }
             }
             composable(ADD_PLANT) {
                 PlantFormScreen(viewModel { createPlantModel() }) { navController.popBackStack() }
