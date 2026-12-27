@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.Flow
 data class PlantSummary(
     val id: Long,
     val name: String,
+    val species: String,
     val location: String,
     val wateringIntervalDays: Int,
     val lastWatered: Long?
@@ -21,7 +22,7 @@ interface PlantDao {
     fun observePlants(): Flow<List<Plant>>
 
     @Query("""
-        SELECT p.id, p.name, p.location, p.wateringIntervalDays, MAX(w.wateredAt) AS lastWatered
+        SELECT p.id, p.name, p.species, p.location, p.wateringIntervalDays, MAX(w.wateredAt) AS lastWatered
         FROM plants p LEFT JOIN waterings w ON p.id = w.plantId
         GROUP BY p.id
         ORDER BY p.name COLLATE NOCASE, p.id

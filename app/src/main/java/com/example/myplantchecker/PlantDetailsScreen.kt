@@ -50,6 +50,8 @@ fun PlantDetailsScreen(
     val details = remember(model, plantId) { model.observeDetails(plantId) }
         .collectAsStateWithLifecycle(initialValue = null).value
     val plant = details?.plant
+    var selectedPhoto by rememberSaveable(plantId) { mutableStateOf<String?>(null) }
+    var historyExpanded by rememberSaveable(plantId) { mutableStateOf(false) }
     var showConfirmation by rememberSaveable(plantId) { mutableStateOf(false) }
     val deleteState by model.deleteState.collectAsStateWithLifecycle()
     val busy = deleteState == DeleteState.Deleting || deleteState == DeleteState.Deleted
@@ -99,42 +101,50 @@ fun PlantDetailsScreen(
                     style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.primary
                 )
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        DetailField(R.string.species, plant.species)
-                        DetailField(R.string.location, plant.location)
-                        DetailField(
-                            R.string.watering_schedule,
-                            pluralStringResource(
-                                R.plurals.watering_interval,
-                                plant.wateringIntervalDays,
-                                plant.wateringIntervalDays
+                AdaptiveSections(first = {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            DetailField(R.string.species, plant.species)
+                            DetailField(R.string.location, plant.location)
+                            DetailField(
+                                R.string.watering_schedule,
+                                pluralStringResource(
+                                    R.plurals.watering_interval,
+                                    plant.wateringIntervalDays,
+                                    plant.wateringIntervalDays
+                                )
                             )
-                        )
-                        DetailField(R.string.care_notes, plant.notes)
-                    }
-                }
-                WateringHistory(model, plantId, plant.wateringIntervalDays)
-                plant.lightCheck?.let { check ->
-                    val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(stringResource(R.string.last_light_check, date.format(Date(check.measuredAt))))
-                            Text(stringResource(R.string.light_spots, check.spotALux, check.spotBLux))
-                            LightResult(check.spotALux, check.spotBLux)
+                            DetailField(R.string.care_notes, plant.notes)
                         }
                     }
-                }
-                Button(onClick = onCheckLight, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.check_light))
-                }
-                GrowthGallery(plantId)
-                Button(onClick = onCamera, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.open_camera))
-                }
+                }, second = {
+                    WateringHistory(model, plantId, plant.wateringIntervalDays, historyExpanded) {
+                        historyExpanded = !historyExpanded
+                    }
+                })
+                AdaptiveSections(first = {
+                    plant.lightCheck?.let { check ->
+                        val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(stringResource(R.string.last_light_check, date.format(Date(check.measuredAt))))
+                                Text(stringResource(R.string.light_spots, check.spotALux, check.spotBLux))
+                                LightResult(check.spotALux, check.spotBLux)
+                            }
+                        }
+                    }
+                    Button(onClick = onCheckLight, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.check_light))
+                    }
+                }, second = {
+                    GrowthGallery(plantId, selectedPhoto) { selectedPhoto = it }
+                    Button(onClick = onCamera, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.open_camera))
+                    }
+                })
                 Button(onClick = onEdit, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.edit_plant))
                 }
@@ -150,12 +160,17 @@ fun PlantDetailsScreen(
 }
 
 @Composable
-private fun WateringHistory(model: PlantViewModel, plantId: Long, intervalDays: Int) {
+private fun WateringHistory(
+    model: PlantViewModel,
+    plantId: Long,
+    intervalDays: Int,
+    expanded: Boolean,
+    onToggle: () -> Unit
+) {
     val history by remember(model, plantId) { model.observeWaterings(plantId) }
         .collectAsStateWithLifecycle(initialValue = null)
     val state by model.wateringState.collectAsStateWithLifecycle()
     val dateFormat = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
-    var expanded by rememberSaveable(plantId) { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         history?.firstOrNull()?.let { latest ->
@@ -177,7 +192,7 @@ private fun WateringHistory(model: PlantViewModel, plantId: Long, intervalDays: 
             val visible = if (expanded) entries else entries.take(3)
             visible.forEach { Text(dateFormat.format(Date(it.wateredAt))) }
             if (entries.size > 3) {
-                TextButton(onClick = { expanded = !expanded }) {
+                TextButton(onClick = onToggle) {
                     Text(stringResource(if (expanded) R.string.show_less else R.string.show_all))
                 }
             }

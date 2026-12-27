@@ -28,9 +28,9 @@ private val PlantTypography = Typography(
 )
 
 @Composable
-fun MyPlantCheckerTheme(content: @Composable () -> Unit) {
+fun MyPlantCheckerTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,
+        colorScheme = if (darkTheme) DarkColors else LightColors,
         typography = PlantTypography,
         content = content
     )

@@ -4,6 +4,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.SideEffect
+import androidx.core.view.WindowCompat
 import com.example.myplantchecker.ui.theme.MyPlantCheckerTheme
 
 class MainActivity : ComponentActivity() {
@@ -12,7 +15,17 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val app = application as PlantCheckApplication
         setContent {
-            MyPlantCheckerTheme {
+            val dark = when (app.themeMode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+            SideEffect {
+                val bars = WindowCompat.getInsetsController(window, window.decorView)
+                bars.isAppearanceLightStatusBars = !dark
+                bars.isAppearanceLightNavigationBars = !dark
+            }
+            MyPlantCheckerTheme(darkTheme = dark) {
                 PlantCheckNavigation { PlantViewModel(app.plantRepository) }
             }
         }

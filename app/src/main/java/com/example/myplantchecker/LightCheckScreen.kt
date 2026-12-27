@@ -91,43 +91,46 @@ fun LightCheckScreen(model: PlantViewModel, plantId: Long, onBack: () -> Unit) {
         } else {
             Text(stringResource(R.string.compare_light, plant.name), style = MaterialTheme.typography.titleMedium)
             val reading = lux
-            Card(Modifier.fillMaxWidth()) {
-                Text(
-                    text = if (reading == null) stringResource(R.string.light_waiting)
-                        else stringResource(R.string.light_value, reading),
-                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(24.dp),
-                    style = if (reading == null) MaterialTheme.typography.bodyLarge
-                        else MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-            Text(stringResource(R.string.light_hint))
-            val a = spotA
-            val b = spotB
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                SpotButton(Modifier.weight(1f), stringResource(R.string.record_a), a, reading != null && !busy) {
-                    spotA = reading
+            AdaptiveSections(first = {
+                Card(Modifier.fillMaxWidth()) {
+                    Text(
+                        text = if (reading == null) stringResource(R.string.light_waiting)
+                            else stringResource(R.string.light_value, reading),
+                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(24.dp),
+                        style = if (reading == null) MaterialTheme.typography.bodyLarge
+                            else MaterialTheme.typography.displaySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
-                SpotButton(Modifier.weight(1f), stringResource(R.string.record_b), b, reading != null && !busy) {
-                    spotB = reading
-                }
-            }
-            if (a != null && b != null) {
-                LightResult(a, b)
-                Button(
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy,
-                    onClick = {
-                        val check = LightComparison(a, b, System.currentTimeMillis())
-                        model.savePlant(plant.copy(lightCheck = check))
+                Text(stringResource(R.string.light_hint))
+            }, second = {
+                val a = spotA
+                val b = spotB
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SpotButton(Modifier.weight(1f), stringResource(R.string.record_a), a, reading != null && !busy) {
+                        spotA = reading
                     }
-                ) {
-                    Text(stringResource(if (busy) R.string.saving else R.string.save_light))
+                    SpotButton(Modifier.weight(1f), stringResource(R.string.record_b), b, reading != null && !busy) {
+                        spotB = reading
+                    }
                 }
-            }
-            if (state == SaveState.Failed) {
-                Text(stringResource(R.string.save_failed), color = MaterialTheme.colorScheme.error)
-            }
+                if (a != null && b != null) {
+                    LightResult(a, b)
+                    Button(
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !busy,
+                        onClick = {
+                            val check = LightComparison(a, b, System.currentTimeMillis())
+                            model.savePlant(plant.copy(lightCheck = check))
+                        }
+                    ) {
+                        Text(stringResource(if (busy) R.string.saving else R.string.save_light))
+                    }
+                }
+                if (state == SaveState.Failed) {
+                    Text(stringResource(R.string.save_failed), color = MaterialTheme.colorScheme.error)
+                }
+            })
         }
     }
 }

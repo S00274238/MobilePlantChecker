@@ -77,45 +77,48 @@ private fun PlantForm(model: PlantViewModel, plant: Plant, onClose: () -> Unit) 
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.primary
         )
-        OutlinedTextField(
-            value = name,
-            onValueChange = { name = it },
-            label = { Text(stringResource(R.string.plant_name)) },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !busy,
-            singleLine = true,
-            isError = submitted && name.isBlank(),
-            supportingText = if (submitted && name.isBlank()) {
-                { Text(stringResource(R.string.name_required)) }
-            } else null
-        )
-        OutlinedTextField(
-            value = species,
-            onValueChange = { species = it },
-            label = { Text(stringResource(R.string.species)) },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !busy,
-            singleLine = true
-        )
-        OutlinedTextField(
-            value = location,
-            onValueChange = { location = it },
-            label = { Text(stringResource(R.string.location)) },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !busy,
-            singleLine = true
-        )
-        OutlinedTextField(
-            value = interval,
-            onValueChange = { interval = it },
-            label = { Text(stringResource(R.string.interval_days)) },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !busy,
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            isError = submitted && !validInterval,
-            supportingText = { Text(stringResource(R.string.interval_hint)) }
-        )
+        AdaptiveSections(first = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text(stringResource(R.string.plant_name)) },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !busy,
+                singleLine = true,
+                isError = submitted && name.isBlank(),
+                supportingText = if (submitted && name.isBlank()) {
+                    { Text(stringResource(R.string.name_required)) }
+                } else null
+            )
+            OutlinedTextField(
+                value = species,
+                onValueChange = { species = it },
+                label = { Text(stringResource(R.string.species)) },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !busy,
+                singleLine = true
+            )
+        }, second = {
+            OutlinedTextField(
+                value = location,
+                onValueChange = { location = it },
+                label = { Text(stringResource(R.string.location)) },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !busy,
+                singleLine = true
+            )
+            OutlinedTextField(
+                value = interval,
+                onValueChange = { interval = it },
+                label = { Text(stringResource(R.string.interval_days)) },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !busy,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                isError = submitted && !validInterval,
+                supportingText = { Text(stringResource(R.string.interval_hint)) }
+            )
+        })
         OutlinedTextField(
             value = notes,
             onValueChange = { notes = it },
@@ -137,7 +140,7 @@ private fun PlantForm(model: PlantViewModel, plant: Plant, onClose: () -> Unit) 
                 modifier = Modifier.weight(1f),
                 onClick = {
                     submitted = true
-                    if (name.isNotBlank() && validInterval && days != null) {
+                    if (name.isNotBlank() && validInterval) {
                         model.savePlant(
                             plant.copy(
                                 name = name,

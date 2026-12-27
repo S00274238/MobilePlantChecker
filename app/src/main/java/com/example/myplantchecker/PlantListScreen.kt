@@ -1,5 +1,7 @@
 package com.example.myplantchecker
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -7,22 +9,41 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.myplantchecker.data.Plant
+import com.example.myplantchecker.data.PlantSummary
+
+private enum class PlantFilter(val label: Int) {
+    ALL(R.string.filter_all), DUE(R.string.filter_due), UPCOMING(R.string.filter_upcoming)
+}
 
 @Composable
 fun PlantListScreen(
@@ -30,14 +51,38 @@ fun PlantListScreen(
     onAdd: () -> Unit,
     onPlantSelected: (Long) -> Unit
 ) {
-    val collection = model.plants.collectAsStateWithLifecycle().value
+    val collection by model.dashboard.collectAsStateWithLifecycle(initialValue = null)
+    var search by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf(PlantFilter.ALL) }
+    // The filter controls disappear when the last plant is removed.
+    LaunchedEffect(collection?.isEmpty()) {
+        if (collection?.isEmpty() == true) {
+            search = ""
+            filter = PlantFilter.ALL
+        }
+    }
 
-    LazyColumn(
+    val today by rememberToday()
+    val query = search.trim()
+    val matches = collection.orEmpty().filter { plant ->
+        val found = query.isEmpty() || plant.name.contains(query, ignoreCase = true) ||
+            plant.species.contains(query, ignoreCase = true) || plant.location.contains(query, ignoreCase = true)
+        val due = plant.lastWatered?.let { nextWateringDay(it, plant.wateringIntervalDays) }
+        found && when (filter) {
+            PlantFilter.ALL -> true
+            PlantFilter.DUE -> due != null && due <= today
+            PlantFilter.UPCOMING -> due != null && due > today
+        }
+    }
+
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(280.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
+        item(span = { GridItemSpan(maxLineSpan) }) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -54,10 +99,53 @@ fun PlantListScreen(
                 }
             }
         }
+        if (!collection.isNullOrEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                AdaptiveSections(first = {
+                    OutlinedTextField(
+                        value = search,
+                        onValueChange = { search = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.search_plants)) },
+                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (search.isNotEmpty()) {
+                                IconButton(onClick = { search = "" }) {
+                                    Icon(Icons.Outlined.Close, stringResource(R.string.clear_search))
+                                }
+                            }
+                        }
+                    )
+                }, second = {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PlantFilter.entries.forEach { option ->
+                            FilterChip(
+                                selected = filter == option,
+                                onClick = { filter = option },
+                                label = { Text(stringResource(option.label)) }
+                            )
+                        }
+                    }
+                })
+            }
+        }
         when {
-            collection == null -> item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-            collection.isEmpty() -> item { Text(stringResource(R.string.no_plants)) }
-            else -> items(collection, key = { it.id }) { plant ->
+            collection == null -> item(span = { GridItemSpan(maxLineSpan) }) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            collection.isNullOrEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.no_plants)) }
+            matches.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.no_matches))
+                    TextButton(onClick = {
+                        search = ""
+                        filter = PlantFilter.ALL
+                    }) { Text(stringResource(R.string.reset_filters)) }
+                }
+            }
+            else -> items(matches, key = { it.id }) { plant ->
                 PlantCard(plant) { onPlantSelected(plant.id) }
             }
         }
@@ -65,7 +153,7 @@ fun PlantListScreen(
 }
 
 @Composable
-private fun PlantCard(plant: Plant, onClick: () -> Unit) {
+private fun PlantCard(plant: PlantSummary, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),

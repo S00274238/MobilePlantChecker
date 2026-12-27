@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
@@ -30,12 +32,14 @@ import com.example.myplantchecker.ui.theme.MyPlantCheckerTheme
 @Composable
 fun HomeScreen(plants: List<PlantSummary>?, onAdd: () -> Unit, onPlantSelected: (Long) -> Unit) {
     val today by rememberToday()
-    LazyColumn(
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(280.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
+        item(span = { GridItemSpan(maxLineSpan) }) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Image(painterResource(R.drawable.ic_plant), null, Modifier.size(40.dp))
                 Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge,
@@ -43,13 +47,13 @@ fun HomeScreen(plants: List<PlantSummary>?, onAdd: () -> Unit, onPlantSelected: 
             }
         }
         if (plants == null) {
-            item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-            return@LazyColumn
+            item(span = { GridItemSpan(maxLineSpan) }) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            return@LazyVerticalGrid
         }
         if (plants.isEmpty()) {
-            item { Text(stringResource(R.string.no_plants)) }
-            item { Button(onClick = onAdd) { Text(stringResource(R.string.add_plant)) } }
-            return@LazyColumn
+            item(span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.no_plants)) }
+            item(span = { GridItemSpan(maxLineSpan) }) { Button(onClick = onAdd) { Text(stringResource(R.string.add_plant)) } }
+            return@LazyVerticalGrid
         }
 
         val due = plants.mapNotNull { plant ->
@@ -59,7 +63,7 @@ fun HomeScreen(plants: List<PlantSummary>?, onAdd: () -> Unit, onPlantSelected: 
         }.sortedBy { it.second }
         val overdue = due.count { it.second < today }
         val unlogged = plants.filter { it.lastWatered == null }
-        item {
+        item(span = { GridItemSpan(maxLineSpan) }) {
             Card(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Statistic(stringResource(R.string.total_plants), plants.size)
@@ -68,15 +72,15 @@ fun HomeScreen(plants: List<PlantSummary>?, onAdd: () -> Unit, onPlantSelected: 
                 }
             }
         }
-        item { Text(stringResource(R.string.watering_list), style = MaterialTheme.typography.titleLarge) }
+        item(span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.watering_list), style = MaterialTheme.typography.titleLarge) }
         if (due.isEmpty()) {
-            item { Text(stringResource(R.string.nothing_due)) }
+            item(span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.nothing_due)) }
         }
         items(due, key = { it.first.id }) { (plant, date) ->
             DashboardCard(plant, onPlantSelected) { WateringDate(date, today) }
         }
         if (unlogged.isNotEmpty()) {
-            item { Text(stringResource(R.string.first_watering), style = MaterialTheme.typography.titleLarge) }
+            item(span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.first_watering), style = MaterialTheme.typography.titleLarge) }
             items(unlogged, key = { it.id }) { plant ->
                 DashboardCard(plant, onPlantSelected) { Text(stringResource(R.string.no_waterings)) }
             }
@@ -107,6 +111,6 @@ private fun DashboardCard(plant: PlantSummary, onSelect: (Long) -> Unit, status:
 @Composable
 private fun HomePreview() {
     MyPlantCheckerTheme {
-        HomeScreen(listOf(PlantSummary(1, "Fern", "Study", 7, null)), {}, {})
+        HomeScreen(listOf(PlantSummary(1, "Fern", "Boston fern", "Study", 7, null)), {}, {})
     }
 }

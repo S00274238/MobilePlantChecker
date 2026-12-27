@@ -2,9 +2,13 @@ package com.example.myplantchecker
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -121,8 +125,8 @@ class PlantListScreenTest {
             waitForText("Study")
             compose.onNodeWithText("Study").performClick()
             waitForText("Rotate weekly")
-            compose.onNodeWithText("Plant details").assertIsDisplayed()
-            compose.onNodeWithText("Water every 7 days").assertIsDisplayed()
+            waitForText("Water every 7 days")
+            waitForText("Plant details")
             compose.onNodeWithText("Kitchen").assertDoesNotExist()
             compose.onNodeWithContentDescription("Back").performClick()
             waitForText("Kitchen")
@@ -180,7 +184,7 @@ class PlantListScreenTest {
             waitForText("Green fern")
             compose.onNodeWithText("Green fern").performClick()
             waitForText("Mist leaves")
-            compose.onNodeWithText("Water every 6 days").assertIsDisplayed()
+            waitForText("Water every 6 days")
         } finally {
             database.close()
         }
@@ -315,7 +319,9 @@ class PlantListScreenTest {
             waitForText("4")
             waitForText("1")
             waitForText("2")
-            compose.onNodeWithText("Fern").performScrollTo().performClick()
+            val dashboard = compose.onNode(hasScrollToIndexAction())
+            dashboard.performScrollToNode(hasText("Fern"))
+            compose.onNodeWithText("Fern").assertIsDisplayed().performClick()
             waitForText("Plant details")
             compose.onNodeWithText("Log watering").performScrollTo().performClick()
             compose.waitUntil(5_000) {
@@ -324,7 +330,8 @@ class PlantListScreenTest {
             compose.onNodeWithContentDescription("Back").performClick()
             waitForText("0")
             compose.onNodeWithText("Fern").assertDoesNotExist()
-            compose.onNodeWithText("Ivy").performScrollTo().assertIsDisplayed()
+            dashboard.performScrollToNode(hasText("Ivy"))
+            compose.onNodeWithText("Ivy").assertIsDisplayed()
             compose.onNodeWithText("First watering").assertIsDisplayed()
         } finally {
             database.close()
@@ -361,10 +368,89 @@ class PlantListScreenTest {
         }
     }
 
+    @Test
+    fun searchCombinesWithWateringFiltersAndResets() {
+        val database = Room.inMemoryDatabaseBuilder(compose.activity, PlantDatabase::class.java).build()
+        try {
+            val repository = PlantRepository(database.plantDao())
+            val dueId = runBlocking {
+                val id = repository.add(Plant(name = "Fern", species = "Boston fern", location = "Study"))
+                repository.logWatering(id, 1L)
+                val aloe = repository.add(Plant(name = "Aloe", location = "Study"))
+                repository.logWatering(aloe)
+                repository.add(Plant(name = "Ivy", location = "Kitchen"))
+                id
+            }
+            compose.setContent {
+                MyPlantCheckerTheme {
+                    PlantListScreen(viewModel { PlantViewModel(repository) }, {}, {})
+                }
+            }
+            waitForText("Search plants")
+            val field = compose.onNode(hasSetTextAction())
+            field.performTextReplacement("  bOsTon ")
+            waitForText("Fern")
+            compose.onNodeWithText("Aloe").assertDoesNotExist()
+            field.performTextReplacement("study")
+            waitForText("Aloe")
+            compose.onNodeWithText("Due").performClick()
+            waitForText("Fern")
+            compose.onNodeWithText("Aloe").assertDoesNotExist()
+            compose.onNodeWithText("Upcoming").performClick()
+            waitForText("Aloe")
+            compose.onNodeWithText("Fern").assertDoesNotExist()
+            field.performTextReplacement("ivY")
+            waitForText("No matching plants.")
+            compose.onNodeWithContentDescription("Clear search").performClick()
+            waitForText("Aloe")
+            compose.onNodeWithText("Ivy").assertDoesNotExist()
+            compose.onNodeWithText("Due").performClick()
+            runBlocking { repository.logWatering(dueId) }
+            waitForText("No matching plants.")
+            compose.onNodeWithText("Clear search and filters").performScrollTo().performClick()
+            field.performTextReplacement("ivY")
+            waitForText("Ivy")
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun emptyCollectionResetsSearchAndWateringFilter() {
+        val database = Room.inMemoryDatabaseBuilder(compose.activity, PlantDatabase::class.java).build()
+        try {
+            val repository = PlantRepository(database.plantDao())
+            val fern = Plant(name = "Fern")
+            val id = runBlocking {
+                val id = repository.add(fern)
+                repository.logWatering(id, 1L)
+                id
+            }
+            compose.setContent {
+                MyPlantCheckerTheme {
+                    PlantListScreen(viewModel { PlantViewModel(repository) }, {}, {})
+                }
+            }
+            waitForText("Search plants")
+            compose.onNode(hasSetTextAction()).performTextReplacement("fern")
+            compose.onNodeWithText("Due").performClick()
+            waitForText("Fern")
+            runBlocking { repository.delete(fern.copy(id = id)) }
+            waitForText("Your collection is empty.")
+            runBlocking { repository.add(Plant(name = "Aloe")) }
+            waitForText("Aloe")
+            compose.onNodeWithText("No matching plants.").assertDoesNotExist()
+        } finally {
+            database.close()
+        }
+    }
+
     private fun waitForText(text: String) {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText(text).assertIsDisplayed()
+        val node = compose.onNodeWithText(text)
+        if (!node.isDisplayed()) node.performScrollTo()
+        node.assertIsDisplayed()
     }
 }

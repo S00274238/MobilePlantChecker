@@ -17,7 +17,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,11 +39,10 @@ import kotlinx.coroutines.withContext
 private fun File.captureTime() = name.substringBefore("-").toLongOrNull() ?: lastModified()
 
 @Composable
-fun GrowthGallery(plantId: Long) {
+fun GrowthGallery(plantId: Long, selected: String?, onSelect: (String?) -> Unit) {
     val directory = LocalContext.current.filesDir.photoDirectory(plantId)
     val owner = LocalLifecycleOwner.current
     var photos by remember(plantId) { mutableStateOf<List<File>?>(null) }
-    var selected by rememberSaveable(plantId) { mutableStateOf<String?>(null) }
     val date = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
     val dateTime = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
 
@@ -67,7 +65,7 @@ fun GrowthGallery(plantId: Long) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(images, key = { it.name }) { file ->
             val taken = Date(file.captureTime())
-            Card(onClick = { selected = file.name }) {
+            Card(onClick = { onSelect(file.name) }) {
                 PlantPhoto(file, dateTime.format(taken), Modifier.size(124.dp), ContentScale.Crop)
                 Text(date.format(taken), Modifier.padding(8.dp), style = MaterialTheme.typography.labelMedium)
             }
@@ -76,12 +74,12 @@ fun GrowthGallery(plantId: Long) {
 
     val photo = images.find { it.name == selected } ?: return
     val timestamp = dateTime.format(Date(photo.captureTime()))
-    Dialog(onDismissRequest = { selected = null }) {
+    Dialog(onDismissRequest = { onSelect(null) }) {
         Surface(shape = MaterialTheme.shapes.large) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 PlantPhoto(photo, timestamp, Modifier.fillMaxWidth().weight(1f, fill = false), ContentScale.Fit)
                 Text(timestamp, Modifier.padding(8.dp))
-                TextButton(onClick = { selected = null }) { Text(stringResource(R.string.close_photo)) }
+                TextButton(onClick = { onSelect(null) }) { Text(stringResource(R.string.close_photo)) }
             }
         }
     }

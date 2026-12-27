@@ -3,7 +3,6 @@ package com.example.myplantchecker
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -42,6 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.core.content.ContextCompat
@@ -82,7 +82,7 @@ fun CameraScreen(plantId: Long, onBack: () -> Unit) {
             }
             if (denied) {
                 TextButton(onClick = {
-                    val uri = Uri.parse("package:" + context.packageName)
+                    val uri = ("package:" + context.packageName).toUri()
                     context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri))
                 }) { Text(stringResource(R.string.camera_settings)) }
             }
